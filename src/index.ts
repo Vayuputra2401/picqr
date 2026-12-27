@@ -30,7 +30,7 @@ export interface Result {
   image: Pixels;
   version: number;
   ecc: Ecc;
-  /** 1 = quietest dots, 8 = loudest. */
+  /** 1 = quietest dots, 5 = loudest. */
   voice: number;
   /** 0..1: how much of the picture the code itself agrees with. A plain code scores about 0.5. */
   match: number;

@@ -1,6 +1,6 @@
 {
   "name": "picqr",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Turn a photo into a QR code that still looks like the photo, and prove that it scans.",
   "type": "module",
   "license": "MIT",

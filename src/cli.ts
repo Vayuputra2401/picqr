@@ -36,7 +36,7 @@ try {
     style: v.style as "photo" | "logo", ink: v.ink, ecc: v.ecc as Ecc | undefined, version: num(v["version-no"]), zoom: num(v.zoom), focus: { x, y }, scale: num(v.scale),
   })(p[1]);
   await sharp(r.image.data, { raw: { width: r.image.width, height: r.image.height, channels: 4 } }).removeAlpha().png().toFile(v.out);
-  console.log(`${v.out}: version ${r.version}-${r.ecc}, dots ${r.voice} of 8, picture match ${Math.round(r.match * 100)}%, read in all ${r.scan.passed.length} tests. Print it at least ${r.minPrintMm} mm wide.`);
+  console.log(`${v.out}: version ${r.version}-${r.ecc}, dots ${r.voice} of 5, picture match ${Math.round(r.match * 100)}%, read in all ${r.scan.passed.length} tests. Print it at least ${r.minPrintMm} mm wide.`);
 } catch (e) {
   console.error(e instanceof DoesNotScan || e instanceof Error ? e.message : e);
   process.exit(1);

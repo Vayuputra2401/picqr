@@ -5,9 +5,10 @@ export const BORDER = 4;
 
 /**
  * How clearly every square must read once a camera has blurred it: its distance from the light around it, 0..255.
- * Quietest first. The engine takes the first one that scans everywhere.
+ * Quietest first. The engine takes the first one that scans everywhere. Below 40 a code reads in most frames but not all,
+ * close up above all, so the list starts there.
  */
-export const MARGINS = [16, 24, 32, 40, 50, 62, 80, 255];
+export const MARGINS = [40, 50, 62, 80, 255];
 
 export type Rgb = [number, number, number];
 

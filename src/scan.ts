@@ -27,7 +27,12 @@ const blob = (u: number, v: number, x: number, y: number, r: number) => Math.exp
 
 export const TRIALS: Trial[] = [
   { name: "straight on", px: 6 },
+  { name: "a little closer", px: 7.5 },
+  { name: "close up", px: 10.75 },
+  { name: "very close", px: 14 },
   { name: "across the table", px: 3 },
+  { name: "at arm's length", px: 4.1 },
+  { name: "over the plate", px: 4.95 },
   { name: "out of focus", px: 5, blur: 0.45 },
   { name: "dim room", px: 5, noise: 7, light: (_u, _v, l) => 8 + l * 0.28 },
   { name: "lamp on one side", px: 5, light: (u, _v, l) => l * (0.3 + 0.7 * u) },
@@ -43,13 +48,14 @@ export interface ScanReport { passed: string[]; failed: string[] }
 
 /** `squares` = squares along one side of the image, white border included. */
 export async function stress(image: Pixels, squares: number, text: string, read: Reader = zxingReader, stopAtFirst = false): Promise<ScanReport> {
-  const small = shrink(image, Math.round(squares * 6));
+  // Far away, the picture between the dots blurs into them. Up close it is all there to confuse a reader, so keep it.
+  const small = shrink(image, Math.round(squares * 6)), full = shrink(image, image.width);
   const passed: string[] = [], failed: string[] = [];
   for (const t of TRIALS) {
     let got: string | null = null;
     // Grain differs from frame to frame and a phone looks at many of them, so a grainy trial gets three.
     for (let frame = 0; frame < (t.noise ? 3 : 1) && got !== text; frame++) {
-      try { got = await read(photograph(small, squares, t, frame)); } catch { /* an unreadable code is a failed trial */ }
+      try { got = await read(photograph(t.px > 6 ? full : small, squares, t, frame)); } catch { /* an unreadable code is a failed trial */ }
     }
     (got === text ? passed : failed).push(t.name);
     if (stopAtFirst && failed.length) break;
