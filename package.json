@@ -1,0 +1,63 @@
+{
+  "name": "picqr",
+  "version": "0.1.0",
+  "description": "Turn a photo into a QR code that still looks like the photo, and prove that it scans.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Pathikreet Chowdhury",
+  "keywords": [
+    "qr",
+    "qrcode",
+    "halftone",
+    "photo",
+    "picture",
+    "menu",
+    "print"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "picqr": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "types": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "demo": "node scripts/build-demo.ts",
+    "prepublishOnly": "npm run types && npm test && npm run build"
+  },
+  "dependencies": {
+    "zxing-wasm": "^3.1.9"
+  },
+  "peerDependencies": {
+    "sharp": ">=0.33"
+  },
+  "peerDependenciesMeta": {
+    "sharp": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/qrcode": "^1.5.6",
+    "esbuild": "^0.28.2",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6",
+    "typescript": "^5.9.3",
+    "jsqr": "^1.4.0"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext",
+    "lib": ["ES2023", "DOM"], "types": ["node"], "strict": true, "noUncheckedIndexedAccess": false,
+    "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true,
+    "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "skipLibCheck": true
+  },
+  "include": ["src", "test", "scripts"]
+}
