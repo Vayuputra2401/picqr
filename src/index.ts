@@ -2,10 +2,10 @@ import { fitter } from "./fit.ts";
 import { luma, onSquare, resize, rgba, squareCrop, stretch, type Pixels } from "./picture.ts";
 import { codewords, fits, gridOf, Kind, layoutOf, messageBits, messageBytes, type Ecc, type Layout } from "./qr.ts";
 import { BORDER, covered, drawLogo, drawPhoto, FINE, MARGINS, strengths, type Rgb } from "./render.ts";
-import { stress, TRIALS, zxingReader, type Reader, type ScanReport } from "./scan.ts";
+import { stress, TRIALS, useReader, zxingReader, type Reader, type ScanReport } from "./scan.ts";
 
 export type { Ecc, Pixels, Reader, Rgb, ScanReport };
-export { stress, TRIALS, zxingReader };
+export { stress, TRIALS, useReader, zxingReader };
 
 export interface Options {
   /** "photo": the picture is the code. "logo": a sharp code with the picture in the middle. Default "photo". */

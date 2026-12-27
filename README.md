@@ -58,8 +58,12 @@ always recognise a picture as something to scan.
 
 Short links make better pictures: they leave more filler to bend.
 
-In a browser, ZXing fetches its WebAssembly file from a CDN unless you
-[point it at your own copy](https://github.com/Sec-ant/zxing-wasm#configuring-and-preloading).
+In a browser, ZXing fetches its WebAssembly file from a CDN unless you serve your own copy:
+
+```ts
+import { useReader } from "picqr";
+useReader(new URL("picqr/reader.wasm", import.meta.url).href);
+```
 
 ## Standing on
 

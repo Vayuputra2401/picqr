@@ -1,8 +1,13 @@
 /** Puts a finished code through what a real table does to it, and reads it back each time. */
-import { readBarcodes } from "zxing-wasm/reader";
+import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 import { luma, type Pixels } from "./picture.ts";
 
 export type Reader = (image: Pixels) => string | null | Promise<string | null>;
+/** Load ZXing's WebAssembly from your own address ("picqr/reader.wasm" is a copy) or bytes, not from a CDN. */
+export function useReader(wasm: string | ArrayBuffer): void {
+  prepareZXingModule({ overrides: typeof wasm === "string" ? { locateFile: () => wasm } : { wasmBinary: wasm } });
+}
+
 /** ZXing, the reader many Android apps are built on. */
 export const zxingReader: Reader = async (im) =>
   (await readBarcodes({ data: new Uint8ClampedArray(im.data), width: im.width, height: im.height, colorSpace: "srgb" } as ImageData, { formats: ["QRCode"], tryInvert: false }))[0]?.text ?? null;

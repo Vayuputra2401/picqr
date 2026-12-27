@@ -20,7 +20,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./reader.wasm": "./dist/reader.wasm"
   },
   "bin": {
     "picqr": "./dist/cli.js"
@@ -34,7 +35,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm','dist/reader.wasm')\"",
     "types": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
     "demo": "node scripts/build-demo.ts",

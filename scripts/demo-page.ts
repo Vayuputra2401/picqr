@@ -1,8 +1,7 @@
-import { prepareZXingModule } from "zxing-wasm/reader";
-import { DoesNotScan, picqr, type Pixels } from "../src/index.ts";
+import { DoesNotScan, picqr, useReader, type Pixels } from "../src/index.ts";
 declare const WASM: string;
 
-prepareZXingModule({ overrides: { wasmBinary: Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0)).buffer as ArrayBuffer } });
+useReader(Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0)).buffer as ArrayBuffer);
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const file = $<HTMLInputElement>("file"), link = $<HTMLInputElement>("link"), go = $<HTMLButtonElement>("go"), say = $("say"), out = $<HTMLCanvasElement>("out"), save = $<HTMLAnchorElement>("save");
 
