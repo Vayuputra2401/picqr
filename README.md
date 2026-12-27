@@ -28,7 +28,7 @@ picture, weighted by how much each one shows, against 50% for an ordinary code. 
 **Each dot is only as loud as it has to be.** The engine blurs its own drawing the way a camera would, finds the squares
 that would be misread, and turns up only those.
 
-**It proves the result.** Every code is read back, with ZXing, after 16 simulated mishaps: six distances, poor focus, a dim
+**It proves the result.** Every code is read back, with ZXing, after 16 simulated mishaps: seven distances, poor focus, a dim
 room, a lamp on one side, glare, tilt, rotation, faded ink, stains, and a mix. The two
 grainy trials get three frames each, since a phone looks at many. You get the quietest version that passes
 all of them. If none does, picqr throws `DoesNotScan` and tells you what failed. It never hands back a code that failed.
