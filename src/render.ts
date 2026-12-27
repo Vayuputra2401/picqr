@@ -7,14 +7,14 @@ export const BORDER = 4;
  * How clearly every square must read once a camera has blurred it: its distance from the light around it, 0..255.
  * Quietest first. The engine takes the first one that scans everywhere.
  */
-export const MARGINS = [16, 24, 32, 40, 50, 62, 76];
+export const MARGINS = [16, 24, 32, 40, 50, 62, 80, 255];
 
 export type Rgb = [number, number, number];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** A square's dot at strength 0..1. At 0 there is no dot: the picture already says the right thing. */
-const dotOf = (s: number) => ({ radius: lerp(0.2, 0.5, s), dark: lerp(80, 12, s), light: lerp(185, 246, s), lean: Math.max(0, s - 0.5) * 0.9, on: Math.min(1, s * 6) });
+const dotOf = (s: number) => ({ radius: lerp(0.2, 0.5, s), dark: lerp(80, 12, s), light: lerp(185, 246, s), lean: Math.max(0, s - 0.5) * 1.5, on: Math.min(1, s * 6) });
 
 function shade(l: number, dark: boolean, fx: number, fy: number, soft: number, s: number): number {
   if (s <= 0) return l;

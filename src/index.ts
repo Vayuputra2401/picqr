@@ -30,7 +30,7 @@ export interface Result {
   image: Pixels;
   version: number;
   ecc: Ecc;
-  /** 1 = quietest dots, 7 = loudest. */
+  /** 1 = quietest dots, 8 = loudest. */
   voice: number;
   /** 0..1: how much of the picture the code itself agrees with. A plain code scores about 0.5. */
   match: number;
@@ -78,8 +78,8 @@ function photoMaker(picture: Pixels, o: Options) {
     let worst: ScanReport = { passed: [], failed: [] };
     // Codes for the same picture need nearly the same dots, so begin just below what the last one needed.
     for (let t = p.start; t < TRIES.length; t++) {
-      const { calm, margin } = TRIES[t];
-      const { grid, match } = (calm ? p.calm : p.busy())(text);
+      const { how, margin } = TRIES[t];
+      const { grid, match } = how === "busy" ? p.busy()(text) : p.calm(text, how === "calm");
       const strength = strengths(p.tone, grid, p.layout, MARGINS[margin]);
       const draw = (photo: Float32Array, scale: number) => rgba(drawPhoto(photo, grid, p.layout, scale, p.ink, strength), squares * scale, squares * scale);
       // Search on a small drawing, then test the very picture that is handed back.
@@ -97,10 +97,11 @@ function photoMaker(picture: Pixels, o: Options) {
 }
 
 /**
- * "Calm" keeps lone dots out of flat areas and looks best. Some dark pictures only read with the busier, truer greys,
- * so those get a second round.
+ * "Calm" keeps lone dots out of flat areas and looks best. Some dark pictures only read with the busier, truer greys.
+ * And a picture of almost nothing bends the code into blank patches that camera grain fills with ghosts, so the last
+ * round uses an ordinary, well-mixed code and lets the picture show between its dots.
  */
-const TRIES = [true, false].flatMap((calm) => MARGINS.map((_, margin) => ({ calm, margin })));
+const TRIES = (["calm", "busy", "plain"] as const).flatMap((how) => MARGINS.map((_, margin) => ({ how, margin })));
 const DRAFT = 6;
 
 interface Prepared {

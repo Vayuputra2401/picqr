@@ -29,7 +29,8 @@ picture, weighted by how much each one shows, against 50% for an ordinary code. 
 that would be misread, and turns up only those.
 
 **It proves the result.** Every code is read back, with ZXing, after 11 simulated mishaps: distance, poor focus, a dim
-room, a lamp on one side, glare, tilt, rotation, faded ink, stains, and a mix. You get the quietest version that passes
+room, a lamp on one side, glare, tilt, rotation, faded ink, stains, and a mix. The two
+grainy trials get three frames each, since a phone looks at many. You get the quietest version that passes
 all of them. If none does, picqr throws `DoesNotScan` and tells you what failed. It never hands back a code that failed.
 
 **One picture, many links.** Preparing the picture is done once.

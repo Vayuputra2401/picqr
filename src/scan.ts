@@ -42,7 +42,10 @@ export async function stress(image: Pixels, squares: number, text: string, read:
   const passed: string[] = [], failed: string[] = [];
   for (const t of TRIALS) {
     let got: string | null = null;
-    try { got = await read(photograph(small, squares, t)); } catch { /* an unreadable code is a failed trial */ }
+    // Grain differs from frame to frame and a phone looks at many of them, so a grainy trial gets three.
+    for (let frame = 0; frame < (t.noise ? 3 : 1) && got !== text; frame++) {
+      try { got = await read(photograph(small, squares, t, frame)); } catch { /* an unreadable code is a failed trial */ }
+    }
     (got === text ? passed : failed).push(t.name);
     if (stopAtFirst && failed.length) break;
   }
@@ -88,14 +91,14 @@ function soften({ l, side }: Grey, sigma: number): Grey {
 }
 
 /** One imagined camera frame. Everything outside the card is a mid-grey table top. */
-function photograph(src: Grey, squares: number, t: Trial): Pixels {
+function photograph(src: Grey, squares: number, t: Trial, frame: number): Pixels {
   const perSquare = src.side / squares;
   // A camera pixel averages the light that falls on it; blurring by its size before sampling does the same.
   const g = soften(src, Math.max(0.35, Math.hypot((t.blur ?? 0) * perSquare, (perSquare / t.px) * 0.4)));
   const inner = squares * t.px, side = Math.round(inner * (t.turn ? 1.4 : 1.15));
   const data = new Uint8ClampedArray(side * side * 4);
   const a = ((t.turn ?? 0) * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a), tilt = t.tilt ?? 0;
-  let seed = 1234567;
+  let seed = 1234567 + frame * 7919;
   const random = () => ((seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff);
   for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
     const px = (x + 0.5 - side / 2) / inner, py = (y + 0.5 - side / 2) / inner;
