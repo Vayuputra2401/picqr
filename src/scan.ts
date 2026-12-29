@@ -44,6 +44,10 @@ export const TRIALS: Trial[] = [
   { name: "dim, tilted and soft", px: 5, blur: 0.3, tilt: 0.18, turn: -9, noise: 4, light: (u, _v, l) => l * (0.35 + 0.3 * u) },
 ];
 
+/** The trials that turn most pictures away, so a hopeless drawing is dropped early. */
+const TOUGH = ["dim room", "out of focus", "dim, tilted and soft"];
+const HARDEST_FIRST = [...TRIALS].sort((a, b) => Number(TOUGH.includes(b.name)) - Number(TOUGH.includes(a.name)));
+
 export interface ScanReport { passed: string[]; failed: string[] }
 
 /** `squares` = squares along one side of the image, white border included. */
@@ -51,7 +55,7 @@ export async function stress(image: Pixels, squares: number, text: string, read:
   // Far away, the picture between the dots blurs into them. Up close it is all there to confuse a reader, so keep it.
   const small = shrink(image, Math.round(squares * 6)), full = shrink(image, image.width);
   const passed: string[] = [], failed: string[] = [];
-  for (const t of TRIALS) {
+  for (const t of stopAtFirst ? HARDEST_FIRST : TRIALS) {
     let got: string | null = null;
     // Grain differs from frame to frame and a phone looks at many of them, so a grainy trial gets three.
     for (let frame = 0; frame < (t.noise ? 3 : 1) && got !== text; frame++) {

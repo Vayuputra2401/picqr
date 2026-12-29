@@ -1,15 +1,28 @@
+import { ARTS, flowOf, paintsOf, type Art } from "./art.ts";
 import { fitter } from "./fit.ts";
 import { luma, onSquare, resize, rgba, squareCrop, stretch, type Pixels } from "./picture.ts";
 import { codewords, fits, gridOf, Kind, layoutOf, messageBits, messageBytes, type Ecc, type Layout } from "./qr.ts";
-import { BORDER, covered, drawLogo, drawPhoto, FINE, MARGINS, strengths, type Rgb } from "./render.ts";
+import { BORDER, covered, drawLogo, drawPhoto, FINE, MARGINS, strengths, turnsOf, type Mark, type Paints, type Rgb } from "./render.ts";
 import { stress, TRIALS, useReader, zxingReader, type Reader, type ScanReport } from "./scan.ts";
 
-export type { Ecc, Pixels, Reader, Rgb, ScanReport };
+export type { Art, Ecc, Pixels, Reader, Rgb, ScanReport };
 export { stress, TRIALS, useReader, zxingReader };
+
+/** The names `art` takes. */
+export const arts = Object.keys(ARTS) as Art[];
+
+/** The smallest version each `detail` starts from. */
+const DETAIL = { bold: 13, fine: 17, finest: 22 } as const;
 
 export interface Options {
   /** "photo": the picture is the code. "logo": a sharp code with the picture in the middle. Default "photo". */
   style?: "photo" | "logo";
+  /** Paint the picture first, and draw the code with the same brush. Photo style only. */
+  art?: Art;
+  /** "soft" runs the squares together and shows most of the picture. "dots" keeps every square apart. An art brings its own. */
+  marks?: "soft" | "dots";
+  /** The size to begin from; a hard picture may need a little finer. "bold" prints smallest, "finest" shows most of the picture. Default "fine". */
+  detail?: keyof typeof DETAIL;
   /** Colour of the solid squares, "#rrggbb". Must be dark. Default: a near-black taken from the picture. */
   ink?: string;
   /** Spare data for stains and scratches. Default "M" for photos, "H" for logos. */
@@ -30,10 +43,12 @@ export interface Result {
   image: Pixels;
   version: number;
   ecc: Ecc;
-  /** 1 = quietest dots, 5 = loudest. */
+  /** 1 = quietest marks, 5 = loudest. */
   voice: number;
   /** 0..1: how much of the picture the code itself agrees with. A plain code scores about 0.5. */
   match: number;
+  /** True when nothing gentler scanned, so the code ignores the picture and the picture only shows between its marks. */
+  plain: boolean;
   scan: ScanReport;
   /** A sensible smallest printed width in millimetres, white border included. A rule of thumb, not a measurement. */
   minPrintMm: number;
@@ -64,31 +79,41 @@ const bytesOf = (text: string) => new TextEncoder().encode(text).length;
 
 function photoMaker(picture: Pixels, o: Options) {
   const ecc = o.ecc ?? "M", px = o.scale ?? 16, read = o.reader ?? zxingReader;
+  if (o.art && !ARTS[o.art]) throw new TypeError(`There is no art called "${o.art}". Choose one of: ${arts.join(", ")}.`);
+  if (o.detail && !DETAIL[o.detail]) throw new TypeError(`Detail is one of: ${Object.keys(DETAIL).join(", ")}.`);
   const crop = squareCrop(picture, o.focus, o.zoom);
   const ready = new Map<number, Prepared>();
   const prepare = (version: number) => {
     let r = ready.get(version);
-    if (!r) ready.set(version, (r = prepared(picture, crop, layoutOf(version, ecc), px, o.ink)));
+    if (!r) ready.set(version, (r = prepared(picture, crop, layoutOf(version, ecc), px, o.ink, o.art, o.marks === "dots" ? "dot" : undefined)));
     return r;
   };
+  // Bold asks for a small print, so there finer squares wait until everything else has been tried.
+  const tries = o.detail === "bold" ? BOLD_TRIES : TRIES;
+  let start = 0, last = -1;
 
   return async (text: string): Promise<Result> => {
-    const version = o.version ?? photoVersion(bytesOf(text), ecc);
-    const p = prepare(version), squares = p.layout.size + BORDER * 2;
+    const version = o.version ?? photoVersion(bytesOf(text), ecc, DETAIL[o.detail ?? "fine"]);
     let worst: ScanReport = { passed: [], failed: [] };
-    // Codes for the same picture need nearly the same dots, so begin just below what the last one needed.
-    for (let t = p.start; t < TRIES.length; t++) {
-      const { how, margin } = TRIES[t];
-      const { grid, match } = how === "busy" ? p.busy()(text) : p.calm(text, how === "calm");
-      const strength = strengths(p.tone, grid, p.layout, MARGINS[margin]);
-      const draw = (photo: Float32Array, scale: number) => rgba(drawPhoto(photo, grid, p.layout, scale, p.ink, strength), squares * scale, squares * scale);
-      // Search on a small drawing, then test the very picture that is handed back.
-      worst = await stress(draw(p.draft, DRAFT), squares, text, read, t < TRIES.length - 1);
-      if (worst.failed.length) continue;
+    // Codes for the same picture need nearly the same marks, so begin just below what the last one needed.
+    for (let t = start; t < tries.length; t++) {
+      const { how, margin, finer, next } = tries[t];
+      if (finer && (o.version || version + finer > 40)) continue;
+      const v = version + finer, p = prepare(v), squares = p.layout.size + BORDER * 2;
+      const { grid, match } = how === "busy" ? p.busy()(text, true, next) : p.calm(text, how === "calm", next);
+      const strength = strengths(p.tone, grid, p.layout, MARGINS[margin], p.mark, p.turn, p.paints);
+      const draw = (photo: Float32Array, scale: number) => rgba(drawPhoto(photo, grid, p.layout, scale, p.ink, strength, p.mark, p.turn, p.paints), squares * scale, squares * scale);
+      // Search on a small drawing, then test the very picture that is handed back. What worked for the last link usually
+      // works again, so that one goes straight to the real test.
+      if (t !== last && t < tries.length - 1) {
+        worst = await stress(draw(p.draft, DRAFT), squares, text, read, true);
+        if (worst.failed.length) continue;
+      }
       const image = draw(p.photo, px), scan = await stress(image, squares, text, read);
       if (!scan.failed.length) {
-        p.start = Math.max(0, t - 1);
-        return { image, version, ecc, voice: margin + 1, match, scan, minPrintMm: Math.ceil(squares * 0.6) };
+        start = Math.max(0, t - 1);
+        last = t;
+        return { image, version: v, ecc, voice: margin + 1, match, plain: how === "plain", scan, minPrintMm: Math.ceil(squares * 0.6) };
       }
       worst = scan;
     }
@@ -97,11 +122,19 @@ function photoMaker(picture: Pixels, o: Options) {
 }
 
 /**
- * "Calm" keeps lone dots out of flat areas and looks best. Some dark pictures only read with the busier, truer greys.
- * And a picture of almost nothing bends the code into blank patches that camera grain fills with ghosts, so the last
- * round uses an ordinary, well-mixed code and lets the picture show between its dots.
+ * What to try, best looking first. "Calm" keeps lone marks out of flat areas. When it fails, turning the marks up seldom
+ * helps: the trouble is a blank patch that fills with camera grain, or a place where the picture and the code look like a
+ * corner mark. Another mask or finer squares cure both and look as good, so they come first. Some dark pictures only read
+ * with the busier, truer greys. "Plain", an ordinary well-mixed code with the picture showing between its marks, is the
+ * last resort, and the result says so.
  */
-const TRIES = (["calm", "busy", "plain"] as const).flatMap((how) => MARGINS.map((_, margin) => ({ how, margin })));
+const TRIES = ([
+  // how, versions finer, mask (0 = best), margins
+  ["calm", 0, 0, [0]], ["calm", 0, 1, [0]], ["calm", 2, 0, [0]], ["calm", 4, 0, [0]], ["calm", 0, 2, [0]], ["calm", 0, 0, [1]], ["calm", 4, 1, [0, 1]],
+  ["calm", 0, 0, [2, 3]], ["busy", 0, 0, [0, 1, 3]], ["busy", 0, 1, [1, 3]], ["calm", 0, 0, [4]], ["plain", 0, 0, [0, 1, 2, 3, 4]],
+] as const).flatMap(([how, finer, next, margins]) => margins.map((margin) => ({ how, finer, next, margin })));
+const rank = (t: (typeof TRIES)[number]) => (t.how === "plain" ? 2 : t.finer ? 1 : 0);
+const BOLD_TRIES = [...TRIES].sort((a, b) => rank(a) - rank(b));
 const DRAFT = 6;
 
 interface Prepared {
@@ -112,35 +145,47 @@ interface Prepared {
   calm: ReturnType<typeof fitter>;
   busy: () => ReturnType<typeof fitter>;
   ink: Rgb;
-  start: number;
+  mark: Mark;
+  turn: Float32Array;
+  paints: Paints | null;
 }
 
 /** Everything about a picture that does not depend on the link. */
-function prepared(picture: Pixels, crop: ReturnType<typeof squareCrop>, layout: Layout, px: number, ink?: string): Prepared {
-  const at = (scale: number) => stretch(resize(picture, layout.size * scale, layout.size * scale, crop));
-  const draft = at(DRAFT);
+function prepared(picture: Pixels, crop: ReturnType<typeof squareCrop>, layout: Layout, px: number, ink?: string, art?: Art, given?: Mark): Prepared {
+  const { size } = layout, side = size * px;
+  // Painting costs by the pixel and strokes are broad, so paint a little smaller and enlarge.
+  const canvas = art ? Math.min(px, 10) : px, wide = size * canvas;
+  let photo = stretch(resize(picture, wide, wide, crop));
+  const flow = flowOf(tones(photo), wide, size), mark: Mark = art ? ARTS[art].mark : (given ?? "flow");
+  if (art) {
+    photo = ARTS[art].paint({ rgb: photo, side: wide, px: canvas, flow, size });
+    if (canvas < px) photo = resize(rgba(photo, wide, wide), side, side);
+  }
+  // The small copies come from the finished painting, so what is planned and tested is what is handed back.
+  const whole = rgba(photo, side, side), at = (scale: number) => resize(whole, size * scale, size * scale), draft = at(DRAFT);
   let busy: ReturnType<typeof fitter> | undefined;
   return {
-    layout, photo: at(px), draft, tone: tones(at(FINE)), ink: ink ? inkOf(ink) : darkestOf(draft), start: 0,
+    layout, photo, draft, tone: tones(at(FINE)), ink: ink ? inkOf(ink) : darkestOf(draft), mark, turn: turnsOf(mark, flow, size),
+    paints: art ? paintsOf(art, resize(whole, size, size), size) : null,
     calm: fitter(layout, wishOf(draft, layout, DRAFT, 0.5)),
     busy: () => (busy ??= fitter(layout, wishOf(draft, layout, DRAFT, 1))),
   };
 }
 
 /** Every loudness level of one picture, untested. For measuring, not for printing. */
-export function* layers(picture: Pixels, text: string, o: { version: number; ecc: Ecc; scale?: number }) {
-  const px = o.scale ?? 16, p = prepared(picture, squareCrop(picture), layoutOf(o.version, o.ecc), px), squares = p.layout.size + BORDER * 2;
+export function* layers(picture: Pixels, text: string, o: { version: number; ecc: Ecc; scale?: number; art?: Art; mark?: Mark }) {
+  const px = o.scale ?? 16, p = prepared(picture, squareCrop(picture), layoutOf(o.version, o.ecc), px, undefined, o.art, o.mark), squares = p.layout.size + BORDER * 2;
   const { grid, match } = p.calm(text);
   for (let v = 0; v < MARGINS.length; v++) {
-    yield { voice: v + 1, match, squares, image: rgba(drawPhoto(p.photo, grid, p.layout, px, p.ink, strengths(p.tone, grid, p.layout, MARGINS[v])), squares * px, squares * px) };
+    yield { voice: v + 1, match, squares, image: rgba(drawPhoto(p.photo, grid, p.layout, px, p.ink, strengths(p.tone, grid, p.layout, MARGINS[v], p.mark, p.turn, p.paints), p.mark, p.turn, p.paints), squares * px, squares * px) };
   }
 }
 
 const tones = (rgb: Float32Array) => Float32Array.from({ length: rgb.length / 3 }, (_, i) => luma(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]));
 
 /** The smallest code with enough filler to bend and enough squares to draw with. */
-function photoVersion(bytes: number, ecc: Ecc): number {
-  for (let v = 13; v <= 40; v++) {
+function photoVersion(bytes: number, ecc: Ecc, from: number): number {
+  for (let v = from; v <= 40; v++) {
     const l = layoutOf(v, ecc), all = l.blocks.reduce((n, b) => n + b.dataLen + b.eccLen, 0) * 8;
     if ((l.dataCodewords * 8 - messageBits(bytes, v)) / all >= 0.46) return v;
   }
@@ -197,7 +242,7 @@ function logoMaker(picture: Pixels, o: Options) {
       const side = Math.round((plate - 1) * px);
       const image = rgba(drawLogo(gridOf(words, layout, 3), layout, px, ink, { rgb: resize(picture, side, side, crop), side }, plate), squares * px, squares * px);
       const scan = await stress(image, squares, text, read);
-      if (!scan.failed.length) return { image, version, ecc, voice: 1, match: 1, scan, minPrintMm: Math.ceil(squares * 0.5) };
+      if (!scan.failed.length) return { image, version, ecc, voice: 1, match: 1, plain: false, scan, minPrintMm: Math.ceil(squares * 0.5) };
       if (first) worst = scan;
     }
     throw new DoesNotScan(worst);

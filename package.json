@@ -1,19 +1,30 @@
 {
   "name": "picqr",
-  "version": "0.1.1",
-  "description": "Turn a photo into a QR code that still looks like the photo, and prove that it scans.",
+  "version": "0.2.0",
+  "description": "Turn a picture into a QR code that still looks like the picture, in van Gogh, cubist, Madhubani, Gond and other art styles, and prove that it scans.",
   "type": "module",
   "license": "MIT",
   "author": "Pathikreet Chowdhury",
-  "repository": { "type": "git", "url": "git+https://github.com/Vayuputra2401/picqr.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vayuputra2401/picqr.git"
+  },
   "homepage": "https://github.com/Vayuputra2401/picqr#readme",
   "bugs": "https://github.com/Vayuputra2401/picqr/issues",
   "keywords": [
     "qr",
     "qrcode",
+    "qr-code",
+    "qart",
     "halftone",
     "photo",
     "picture",
+    "art",
+    "generative-art",
+    "van-gogh",
+    "madhubani",
+    "gond",
+    "warli",
     "menu",
     "print"
   ],
@@ -32,7 +43,8 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=22.18"
@@ -42,7 +54,8 @@
     "types": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
     "demo": "node scripts/build-demo.ts",
-    "prepublishOnly": "npm run types && npm test && npm run build"
+    "prepublishOnly": "npm run types && npm test && npm run build",
+    "prepare": "npm run build"
   },
   "dependencies": {
     "zxing-wasm": "^3.1.9"

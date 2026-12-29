@@ -64,6 +64,7 @@ function reduce(layout: Layout, b: number, firstFree: number, ranked: number[]):
 /**
  * Prepares one picture for one size of code. The result can be used for any number of links, cheaply for equal lengths.
  * With `bend` off it only picks the mask that suits the picture best.
+ * `next` takes the second-best mask, the third and so on: nearly as good a picture, arranged quite differently.
  */
 export function fitter(layout: Layout, wish: Wish) {
   const { size, block, bit, kind } = layout;
@@ -72,13 +73,13 @@ export function fitter(layout: Layout, wish: Wish) {
   for (let p = 0; p < size * size; p++) if (block[p] >= 0) squares[block[p]][bit[p]] = p;
   const ranked = squares.map((sq) => sq.map((_, i) => i).sort((a, b) => wish.weight[sq[b]] - wish.weight[sq[a]]));
 
-  return (text: string, bend = true): Fitted => {
+  return (text: string, bend = true, next = 0): Fitted => {
     const firstFree = messageBits(new TextEncoder().encode(text).length, layout.version);
     let rows = bend ? cache.get(firstFree) : layout.blocks.map(() => []);
     if (!rows) cache.set(firstFree, (rows = layout.blocks.map((_, b) => reduce(layout, b, firstFree, ranked[b]))));
 
     const base = codewords(messageBytes(text, layout, bend ? "zero" : "standard"), layout);
-    let best: Fitted | null = null;
+    const all8: Fitted[] = [];
     for (let mask = 0; mask < 8; mask++) {
       const words = base.map((w, b) => {
         const out = new Uint32Array((w.length * 8 + 31) >>> 5);
@@ -99,8 +100,8 @@ export function fitter(layout: Layout, wish: Wish) {
         if (grid[p] === wish.dark[p]) hit += wish.weight[p];
       }
       const match = all ? hit / all : 1;
-      if (!best || match > best.match) best = { grid, mask, match };
+      all8.push({ grid, mask, match });
     }
-    return best!;
+    return all8.sort((a, b) => b.match - a.match)[next];
   };
 }

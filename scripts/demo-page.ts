@@ -1,9 +1,12 @@
-import { DoesNotScan, picqr, useReader, type Pixels } from "../src/index.ts";
+import { arts, DoesNotScan, picqr, useReader, type Art, type Pixels } from "../src/index.ts";
 declare const WASM: string;
 
 useReader(Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0)).buffer as ArrayBuffer);
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const file = $<HTMLInputElement>("file"), link = $<HTMLInputElement>("link"), go = $<HTMLButtonElement>("go"), say = $("say"), out = $<HTMLCanvasElement>("out"), save = $<HTMLAnchorElement>("save");
+
+const art = $<HTMLSelectElement>("art");
+for (const a of arts) art.add(new Option(a.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase()), a));
 
 async function pixels(f: File): Promise<Pixels> {
   const bmp = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
@@ -21,7 +24,7 @@ $("form").addEventListener("submit", async (e) => {
   await new Promise((r) => setTimeout(r, 50));
   try {
     const style = new FormData($<HTMLFormElement>("form")).get("style") as "photo" | "logo";
-    const r = await picqr(await pixels(file.files[0]), { style })(link.value.trim());
+    const r = await picqr(await pixels(file.files[0]), { style, art: (art.value || undefined) as Art | undefined })(link.value.trim());
     out.width = r.image.width;
     out.height = r.image.height;
     out.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(r.image.data), r.image.width, r.image.height), 0, 0);

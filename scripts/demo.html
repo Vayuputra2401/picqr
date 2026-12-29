@@ -14,7 +14,7 @@
   label, legend { font-weight: 500; }
   fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; }
   fieldset label { font-weight: 400; }
-  input[type=url], input[type=file] { display: block; width: 100%; margin-top: .35rem; padding: .7rem; font: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+  input[type=url], input[type=file], select { display: block; width: 100%; margin-top: .35rem; padding: .7rem; font: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
   button { font: 500 1rem var(--sans); padding: .85rem 1.25rem; border: 0; border-radius: 6px; background: var(--accent); color: var(--ink); cursor: pointer; }
   button:disabled { opacity: .5; }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -36,6 +36,7 @@
         <label><input type="radio" name="style" value="photo" checked> The picture is the code</label>
         <label><input type="radio" name="style" value="logo"> Picture in the middle</label>
       </fieldset>
+      <label>Paint it like <select id="art"><option value="">The photo itself</option></select></label>
       <button id="go">Make the code</button>
     </form>
   </div>
