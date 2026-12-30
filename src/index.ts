@@ -1,4 +1,5 @@
 import { ARTS, flowOf, paintsOf, type Art } from "./art.ts";
+import { drawClear } from "./clear.ts";
 import { fitter } from "./fit.ts";
 import { luma, onSquare, resize, rgba, squareCrop, stretch, type Pixels } from "./picture.ts";
 import { codewords, fits, gridOf, Kind, layoutOf, messageBits, messageBytes, type Ecc, type Layout } from "./qr.ts";
@@ -15,17 +16,20 @@ export const arts = Object.keys(ARTS) as Art[];
 const DETAIL = { bold: 13, fine: 17, finest: 22 } as const;
 
 export interface Options {
-  /** "photo": the picture is the code. "logo": a sharp code with the picture in the middle. Default "photo". */
-  style?: "photo" | "logo";
-  /** Paint the picture first, and draw the code with the same brush. Photo style only. */
+  /**
+   * "clear": the picture is left as it is, with small dots on it. "photo": the picture is redrawn as the code.
+   * "logo": a sharp code with the picture in the middle. Default "clear".
+   */
+  style?: "clear" | "photo" | "logo";
+  /** Paint the picture first. In the photo style the code is drawn with the same brush. Not for logos. */
   art?: Art;
-  /** "soft" runs the squares together and shows most of the picture. "dots" keeps every square apart. An art brings its own. */
+  /** "soft" runs the squares together and shows most of the picture. "dots" keeps every square apart. An art brings its own. Photo style only. */
   marks?: "soft" | "dots";
-  /** The size to begin from; a hard picture may need a little finer. "bold" prints smallest, "finest" shows most of the picture. Default "fine". */
+  /** The size to begin from; a hard picture may need a little finer. "bold" prints smallest, "finest" shows most of the picture. Default "fine". Photo style only. */
   detail?: keyof typeof DETAIL;
   /** Colour of the solid squares, "#rrggbb". Must be dark. Default: a near-black taken from the picture. */
   ink?: string;
-  /** Spare data for stains and scratches. Default "M" for photos, "H" for logos. */
+  /** Spare data for stains and scratches. Default "M", "H" for logos. */
   ecc?: Ecc;
   /** 1 to 40. Bigger = finer picture, smaller squares. Default: chosen from the length of the link. */
   version?: number;
@@ -33,7 +37,7 @@ export interface Options {
   focus?: { x: number; y: number };
   /** 1 = as much of the picture as a square allows. */
   zoom?: number;
-  /** Output pixels per QR square. Default 16. */
+  /** Output pixels per QR square. Default 24 for "clear", 16 for the others. */
   scale?: number;
   /** Reads images back. Default ZXing. */
   reader?: Reader;
@@ -47,7 +51,7 @@ export interface Result {
   voice: number;
   /** 0..1: how much of the picture the code itself agrees with. A plain code scores about 0.5. */
   match: number;
-  /** True when nothing gentler scanned, so the code ignores the picture and the picture only shows between its marks. */
+  /** Photo style: true when nothing gentler scanned, so the code ignores the picture and the picture only shows between its marks. */
   plain: boolean;
   scan: ScanReport;
   /** A sensible smallest printed width in millimetres, white border included. A rule of thumb, not a measurement. */
@@ -72,14 +76,16 @@ export class DoesNotScan extends Error {
  *     const table2 = await make("https://example.com/t/2");
  */
 export function picqr(picture: Pixels, options: Options = {}): (text: string) => Promise<Result> {
-  return options.style === "logo" ? logoMaker(picture, options) : photoMaker(picture, options);
+  if (options.art && !ARTS[options.art]) throw new TypeError(`There is no art called "${options.art}". Choose one of: ${arts.join(", ")}.`);
+  const maker = { photo: photoMaker, clear: clearMaker, logo: logoMaker }[options.style ?? "clear"];
+  if (!maker) throw new TypeError("Style is one of: clear, photo, logo.");
+  return maker(picture, options);
 }
 
 const bytesOf = (text: string) => new TextEncoder().encode(text).length;
 
 function photoMaker(picture: Pixels, o: Options) {
   const ecc = o.ecc ?? "M", px = o.scale ?? 16, read = o.reader ?? zxingReader;
-  if (o.art && !ARTS[o.art]) throw new TypeError(`There is no art called "${o.art}". Choose one of: ${arts.join(", ")}.`);
   if (o.detail && !DETAIL[o.detail]) throw new TypeError(`Detail is one of: ${Object.keys(DETAIL).join(", ")}.`);
   const crop = squareCrop(picture, o.focus, o.zoom);
   const ready = new Map<number, Prepared>();
@@ -184,10 +190,10 @@ export function* layers(picture: Pixels, text: string, o: { version: number; ecc
 const tones = (rgb: Float32Array) => Float32Array.from({ length: rgb.length / 3 }, (_, i) => luma(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]));
 
 /** The smallest code with enough filler to bend and enough squares to draw with. */
-function photoVersion(bytes: number, ecc: Ecc, from: number): number {
+function photoVersion(bytes: number, ecc: Ecc, from: number, free = 0.46): number {
   for (let v = from; v <= 40; v++) {
     const l = layoutOf(v, ecc), all = l.blocks.reduce((n, b) => n + b.dataLen + b.eccLen, 0) * 8;
-    if ((l.dataCodewords * 8 - messageBits(bytes, v)) / all >= 0.46) return v;
+    if ((l.dataCodewords * 8 - messageBits(bytes, v)) / all >= free) return v;
   }
   const v = Array.from({ length: 40 }, (_, i) => i + 1).find((n) => fits(bytes, n, ecc));
   if (!v) throw new RangeError("The text is too long for a QR code.");
@@ -222,6 +228,66 @@ function wishOf(photo: Float32Array, layout: Layout, px: number, diffuse: number
     weight[p] = (0.15 + Math.max(0, dark[p] ? 128 - tone[p] : tone[p] - 128) / 128) * (1.15 - 0.5 * away);
   }
   return { dark, weight };
+}
+
+/**
+ * What to try for a clear picture, best looking first: a smaller dot shows more picture, a bigger one stands more blur.
+ * Another mask cures an unlucky patch. A code that ignores the picture is the last resort; its dots show a little more.
+ */
+const CLEAR_TRIES = ([
+  // versions finer, mask (0 = best), dot, how much is left of a dot where the picture agrees, bent to the picture
+  [0, 0, 0.46, 0.35, true], [0, 0, 0.56, 0.35, true], [0, 1, 0.56, 0.35, true], [2, 0, 0.56, 0.35, true], [0, 2, 0.56, 0.35, true], [2, 1, 0.6, 0.35, true],
+  [0, 0, 0.66, 0.5, true], [0, 1, 0.66, 0.5, true], [2, 0, 0.66, 0.5, true],
+  [4, 0, 0.6, 0.35, true], [4, 1, 0.6, 0.35, true], [0, 2, 0.7, 0.6, true], [2, 2, 0.7, 0.6, true], [4, 2, 0.7, 0.6, true],
+  [0, 0, 0.6, 1, false], [2, 0, 0.66, 1, false], [4, 0, 0.66, 1, false], [0, 0, 0.74, 1, false], [2, 0, 0.74, 1, false],
+] as const).map(([finer, next, dot, faint, bent]) => ({ finer, next, dot, faint, bent }));
+/** A clear code has fewer squares and prints each one bigger than a photo code's 0.6 mm, so blur eats less of it. */
+const CLEAR_MM = 0.9;
+
+function clearMaker(picture: Pixels, o: Options) {
+  const ecc = o.ecc ?? "M", px = o.scale ?? 24, read = o.reader ?? zxingReader, crop = squareCrop(picture, o.focus, o.zoom);
+  // Painted once, with the same size of brush as a photo code, whatever grid the link ends up needing.
+  let painted: Pixels | undefined;
+  const source = () => {
+    if (!o.art) return { from: picture, crop };
+    if (!painted) {
+      const size = 85, side = size * 12, photo = stretch(resize(picture, side, side, crop));
+      painted = rgba(ARTS[o.art].paint({ rgb: photo, side, px: 12, flow: flowOf(tones(photo), side, size), size }), side, side);
+    }
+    return { from: painted, crop: squareCrop(painted) };
+  };
+  const ready = new Map<number, ReturnType<typeof prepareClear>>();
+  const prepareClear = (version: number) => {
+    const layout = layoutOf(version, ecc), { size } = layout, { from, crop: at } = source(), of = (scale: number) => resize(from, size * scale, size * scale, at);
+    const tone = tones(of(1)), draft = of(DRAFT * 2);
+    return { layout, tone, draft, photo: of(px), ink: o.ink ? inkOf(o.ink) : darkestOf(draft), fit: fitter(layout, { dark: Uint8Array.from(tone, (t) => (t < 128 ? 1 : 0)), weight: tone.map((t) => 0.1 + Math.abs(t - 128) / 128) }) };
+  };
+  let start = 0, last = -1;
+
+  return async (text: string): Promise<Result> => {
+    const version = o.version ?? photoVersion(bytesOf(text), ecc, 6, 0.38);
+    let worst: ScanReport = { passed: [], failed: [] };
+    for (let t = start; t < CLEAR_TRIES.length; t++) {
+      const { finer, next, bent, ...touch } = CLEAR_TRIES[t], v = version + finer;
+      if (finer && (o.version || v > 40)) continue;
+      let p = ready.get(v);
+      if (!p) ready.set(v, (p = prepareClear(v)));
+      const { layout, tone, ink } = p, squares = layout.size + BORDER * 2, { grid, match } = p.fit(text, bent, next);
+      const draw = (photo: Float32Array, scale: number) => rgba(drawClear(photo, tone, grid, layout, scale, ink, touch), squares * scale, squares * scale);
+      if (t !== last && t < CLEAR_TRIES.length - 1) {
+        worst = await stress(draw(p.draft, DRAFT * 2), squares, text, read, true, 0.6 / CLEAR_MM);
+        if (worst.failed.length) continue;
+      }
+      const image = draw(p.photo, px), scan = await stress(image, squares, text, read, false, 0.6 / CLEAR_MM);
+      if (!scan.failed.length) {
+        start = Math.max(0, t - 1);
+        last = t;
+        return { image, version: v, ecc, voice: touch.dot < 0.5 ? 1 : touch.dot < 0.62 ? 2 : 3, match, plain: !bent, scan, minPrintMm: Math.ceil(squares * CLEAR_MM) };
+      }
+      worst = scan;
+    }
+    throw new DoesNotScan(worst);
+  };
 }
 
 function logoMaker(picture: Pixels, o: Options) {

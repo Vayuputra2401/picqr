@@ -1,6 +1,6 @@
 # picqr
 
-Turn a picture into a QR code that still looks like the picture, paint it in an art style if you like, and prove that it
+Turn a picture into a QR code that still looks like the picture, paint it in an art style if you like, and test that it
 scans before you print it.
 
 ![A Hokusai print and a palm-tree sunset, each one a working QR code](examples/hero.png)
@@ -66,12 +66,19 @@ pen.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, i
 A code takes several seconds of solid work, so run it in a Web Worker. To try it without writing anything, run
 `npm run demo` in a copy of this repository and open `out/demo.html`: one page, and your picture stays on your computer.
 
+## Three styles of code
+
+| `style` | |
+|---|---|
+| `"clear"` (default) | the picture stays as it is, with a small dot in the middle of each square. Dots fade where the picture already has their colour |
+| `"photo"` | the picture is redrawn as the code, in many small squares. Reads in the most scanner libraries |
+| `"logo"` | an ordinary sharp code in one colour, with the picture in the middle |
+
 ## Art styles
 
-`art` paints the picture first, then draws the code with the same brush and pigments, so its squares look like more of the
-painting.
+`art` paints the picture before the code goes on. With `style: "photo"` the code is drawn with the same brush too.
 
-| `art` | The picture | The code |
+| `art` | The picture | The code, in the photo style |
 |---|---|---|
 | `van-gogh` | thick curved strokes that follow the shapes | brush strokes |
 | `pointillist` | dabs of neighbouring and opposite colours | points |
@@ -93,14 +100,14 @@ For any other style, restyle the picture however you like, with a filter, an AI 
 | Option | Default | |
 |---|---|---|
 | `art` | none | a style from the table above; `arts` lists them |
-| `marks` | `"soft"` | `"soft"` shows most of the picture; `"dots"` keeps every square apart. An art brings its own marks |
-| `detail` | `"fine"` | `"bold"` prints smallest, `"finest"` shows most of the picture. A hard picture may end up a little finer |
-| `style` | `"photo"` | `"logo"` gives a sharp one-colour code with the picture in the middle |
+| `style` | `"clear"` | see the table above |
+| `marks` | `"soft"` | photo style only. `"soft"` shows most of the picture; `"dots"` keeps every square apart. An art brings its own marks |
+| `detail` | `"fine"` | photo style only. `"bold"` prints smallest, `"finest"` shows most of the picture. A hard picture may end up a little finer |
 | `ink` | from the picture | colour of the solid squares; refused if too light to read |
 | `focus`, `zoom` | the middle, 1 | how the picture is cropped |
-| `scale` | 16 | output pixels per square |
+| `scale` | 24, others 16 | output pixels per square |
 | `ecc` | `"M"`, logo `"H"` | spare data for damage |
-| `version` | from `detail` and the link | the exact QR version, 1 to 40 |
+| `version` | from the link and the style | the exact QR version, 1 to 40 |
 | `reader` | ZXing | your own `(pixels) => text or null` |
 
 ## What you get back
@@ -110,7 +117,7 @@ For any other style, restyle the picture however you like, with a filter, an AI 
 | `image` | `{ data, width, height }`, RGBA |
 | `minPrintMm` | don't print it smaller than this, white border included |
 | `scan` | the names of the tests it passed |
-| `plain` | true if only an ordinary code scanned, so the picture shows less than it could. Try another crop |
+| `plain` | clear and photo styles: true if only an ordinary code scanned, so the picture shows less than it could. Try another crop |
 | `match` | how much of the picture the code agrees with; an ordinary code scores about 0.5 |
 | `version`, `ecc`, `voice` | the QR version, its spare data, and how loud the marks are, 1 to 5 |
 
@@ -120,17 +127,19 @@ If nothing scans, picqr throws `DoesNotScan` with the tests that failed. It neve
 
 - Use a short link. It leaves more of the code free to follow the picture.
 - Clear shapes and strong light work best. Large mid-grey areas show the code most.
-- Too blocky? Try `detail: "finest"` and print it larger.
-- Going somewhere dim, or far from the reader? Use `marks: "dots"` with `detail: "bold"`.
+- Too blocky in the photo style? Try the clear style, or `detail: "finest"` printed larger.
+- Need every scanner to read it? Use the logo style or a plain black code.
 
 ## How it works
 
 **The code bends to the picture.** A QR code larger than its message is padded with filler that readers skip. picqr solves
-for the filler that makes the code's own dark and light squares land where the picture is dark and light. Close to 90% of the
-squares then agree with the picture, weighted by how much each one shows, against 50% for an ordinary code. Your link is not
+for the filler that makes the code's own dark and light squares land where the picture is dark and light. In the photo style close to 90% of the
+squares then agree with the picture, weighted by how much each one shows, in the clear style about 80%, against 50% for an
+ordinary code. Your link is not
 touched.
 
-**Each mark is only as loud as it has to be.** The engine blurs its own drawing the way a camera would, finds the squares
+**Each mark is only as loud as it has to be.** The clear style starts with small dots that fade where the picture agrees, and
+grows them only if a test fails. In the photo style the engine blurs its own drawing the way a camera would, finds the squares
 that would be misread, and turns up only those.
 
 **It proves the result.** Every code is read back with ZXing after 16 simulated mishaps: seven distances, poor focus, a dim
@@ -142,8 +151,10 @@ since a phone looks at many.
 The trials are simulations. They are not a phone, a printer or your restaurant. **Print one and scan it with a few phones
 before you print a hundred.**
 
-Readers differ. ZXing passes everything picqr returns, because that is the test. In our check of 20 picture codes
-under blur, dim light and tilt, the jsQR library read 99% of the views and OpenCV's stricter reader only 63%. `marks: "dots"`
+Readers differ. ZXing passes everything picqr returns, because that is the test. OpenCV's stricter reader hardly ever reads the
+clear style (1 view in 448), nor any other code we tried that puts small dots on an untouched picture. jsQR read 109 of 112
+views of the clear codes in `examples/arts`, at four sizes, sharp and soft, and ZXing read all of them. In our check of 20
+codes in the photo style under blur, dim light and tilt, the jsQR library read 99% of the views and OpenCV 63%. `marks: "dots"`
 with `detail: "bold"` is only slightly firmer there (66%). These are simulated views, so test a printed copy with a few
 phones before you print many. A plain black code beats any picture.
 
@@ -163,6 +174,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add an art style, and [CHANGEL
 
 - Russ Cox, [QArt Codes](https://research.swtch.com/qart): choosing a code's squares by solving for free bits.
 - Chu et al., *Halftone QR Codes* (SIGGRAPH Asia 2013): the picture between the dots.
+- Aleksandra's [Visual QR Codes](https://visualcodes.aleksandra.design), whose small dots on an untouched picture led to the
+  clear style.
 - Aaron Hertzmann, *Painterly Rendering with Curved Brush Strokes of Multiple Sizes* (SIGGRAPH 1998): broad strokes first.
 - [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), which reads the codes back.
 

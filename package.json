@@ -1,6 +1,6 @@
 {
   "name": "picqr",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Turn a picture into a QR code that still looks like the picture, in van Gogh, cubist, Madhubani, Gond and other art styles, and prove that it scans.",
   "type": "module",
   "license": "MIT",

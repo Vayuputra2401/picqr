@@ -50,8 +50,11 @@ const HARDEST_FIRST = [...TRIALS].sort((a, b) => Number(TOUGH.includes(b.name)) 
 
 export interface ScanReport { passed: string[]; failed: string[] }
 
-/** `squares` = squares along one side of the image, white border included. */
-export async function stress(image: Pixels, squares: number, text: string, read: Reader = zxingReader, stopAtFirst = false): Promise<ScanReport> {
+/**
+ * `squares` = squares along one side of the image, white border included. `focus` = how much of a trial's blur falls on
+ * one square: 1 for squares of 0.6 mm, less for bigger ones, since a lens blurs the paper and not the grid.
+ */
+export async function stress(image: Pixels, squares: number, text: string, read: Reader = zxingReader, stopAtFirst = false, focus = 1): Promise<ScanReport> {
   // Far away, the picture between the dots blurs into them. Up close it is all there to confuse a reader, so keep it.
   const small = shrink(image, Math.round(squares * 6)), full = shrink(image, image.width);
   const passed: string[] = [], failed: string[] = [];
@@ -59,7 +62,7 @@ export async function stress(image: Pixels, squares: number, text: string, read:
     let got: string | null = null;
     // Grain differs from frame to frame and a phone looks at many of them, so a grainy trial gets three.
     for (let frame = 0; frame < (t.noise ? 3 : 1) && got !== text; frame++) {
-      try { got = await read(photograph(t.px > 6 ? full : small, squares, t, frame)); } catch { /* an unreadable code is a failed trial */ }
+      try { got = await read(photograph(t.px > 6 ? full : small, squares, t, frame, focus)); } catch { /* an unreadable code is a failed trial */ }
     }
     (got === text ? passed : failed).push(t.name);
     if (stopAtFirst && failed.length) break;
@@ -106,10 +109,10 @@ function soften({ l, side }: Grey, sigma: number): Grey {
 }
 
 /** One imagined camera frame. Everything outside the card is a mid-grey table top. */
-function photograph(src: Grey, squares: number, t: Trial, frame: number): Pixels {
+function photograph(src: Grey, squares: number, t: Trial, frame: number, focus: number): Pixels {
   const perSquare = src.side / squares;
   // A camera pixel averages the light that falls on it; blurring by its size before sampling does the same.
-  const g = soften(src, Math.max(0.35, Math.hypot((t.blur ?? 0) * perSquare, (perSquare / t.px) * 0.4)));
+  const g = soften(src, Math.max(0.35, Math.hypot((t.blur ?? 0) * focus * perSquare, (perSquare / t.px) * 0.4)));
   const inner = squares * t.px, side = Math.round(inner * (t.turn ? 1.4 : 1.15));
   const data = new Uint8ClampedArray(side * side * 4);
   const a = ((t.turn ?? 0) * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a), tilt = t.tilt ?? 0;

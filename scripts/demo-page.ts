@@ -23,7 +23,7 @@ $("form").addEventListener("submit", async (e) => {
   say.textContent = "Drawing and testing. This takes a few seconds.";
   await new Promise((r) => setTimeout(r, 50));
   try {
-    const style = new FormData($<HTMLFormElement>("form")).get("style") as "photo" | "logo";
+    const style = new FormData($<HTMLFormElement>("form")).get("style") as "clear" | "photo" | "logo";
     const r = await picqr(await pixels(file.files[0]), { style, art: (art.value || undefined) as Art | undefined })(link.value.trim());
     out.width = r.image.width;
     out.height = r.image.height;

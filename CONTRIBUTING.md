@@ -19,7 +19,8 @@ Node runs the TypeScript directly, so there is nothing to build while you work.
 | `src/qr.ts` | the QR encoder, and where every bit lands |
 | `src/fit.ts` | chooses the filler so the code follows the picture |
 | `src/art.ts` | the painters and their pigments |
-| `src/render.ts` | the marks, and how loud each has to be |
+| `src/clear.ts` | the clear style: the untouched picture and its dots |
+| `src/render.ts` | the photo style's marks, and how loud each has to be |
 | `src/scan.ts` | the simulated camera and the reader |
 | `src/index.ts` | what to try, in which order |
 
